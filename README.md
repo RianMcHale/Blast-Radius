@@ -12,6 +12,10 @@ Blast Radius is my final year project at South East Technological University (SE
 
 Planned for semester two: four feeds, formal policy verification with Z3, runtime controls, Shuffle (SOAR) integration and the main evaluation.
 
+## Architecture Diagram
+
+![Blast Radius Architecture Diagram](docs/architecture-diagram.png)
+
 ## Status
 
 | Milestone | Due | Status |
