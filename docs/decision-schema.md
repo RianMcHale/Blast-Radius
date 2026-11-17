@@ -1,21 +1,20 @@
-# Decision schema (v0.1)
-
-Status: Draft for reviewal - 21 Oct 2026.
-
+# Decision schema (v0.2)
+ 
+Status: v0.1 drafted for supervisor review on 21 Oct 2026. v0.2 (17 Nov 2026) adds the fields created when sightings are merged (M3).
+ 
 This document defines the two record types the system produces:
-
+ 
 1. an **evidence record**, which is one normalised observation from a source (output of ingestion, M3)
 2. a **decision record**, which is one recommendation with its explanation and audit fields (output of the engine, M4-M5)
-
 All times are UTC in ISO 8601 (`2026-10-21T09:40:48Z`). All records are JSON. Decisions are appended one per line to `decisions.jsonl` (or a SQLite table with the same fields).
-
+ 
 ## 1. Evidence record
-
-One per indicator per source per observation. Built by the normaliser from raw files and never edited afterwards.
-
+ 
+Built by the normaliser from raw files. Repeated sightings of the same indicator from the same source are merged into one record (FR-6), so there is one record per indicator per source. Records are rebuilt from the raw files each time and never edited by hand.
+ 
 | Field | Type | Required | Description | ThreatFox source | IPsum source |
 | --- | --- | --- | --- | --- | --- |
-| `evidence_id` | string | yes | Stable ID: `<source>:<source_record_id or hash>` | `threatfox:<ioc_id>` | `ipsum:<date>:<ip>` |
+| `evidence_id` | string | yes | Stable ID, taken from the first sighting | `threatfox:<ioc_id>` | `ipsum:<first date>:<ip>` |
 | `source` | enum | yes | `threatfox` or `ipsum` | constant | constant |
 | `indicator` | string | yes | Normalised value: lower-case domain/URL host, IP without port, hash in lower case | `ioc_value` (port split off) | IP column |
 | `indicator_type` | enum | yes | `ip`, `domain`, `url`, `md5`, `sha1`, `sha256` | from `ioc_type` (`ip:port` becomes `ip`) | `ip` |
@@ -27,15 +26,29 @@ One per indicator per source per observation. Built by the normaliser from raw f
 | `first_seen` | datetime | yes | When the source first reported it | `first_seen_utc` | snapshot date |
 | `last_seen` | datetime | no | Last report, if known | `last_seen_utc` (often empty) | snapshot date |
 | `observed_at` | datetime | yes | Time used for staleness: `last_seen` if present, else `first_seen` | derived | derived |
-| `raw_ref` | object | yes | Where it came from: `{"file": "...", "row": n}` | export or daily file + row | ipsum file + line |
-| `collected_at` | datetime | yes | When our collector saved the raw file | collector | collector |
-
+| `raw_ref` | object | yes | Where the latest sighting came from: `{"file": "...", "row": n}`, plus `"member"` for a file inside a zip | export or daily file + row | ipsum file + line |
+| `collected_at` | datetime | yes | When our collector saved the newest raw file used (midnight UTC of the file's date; the full export uses its "Last updated" time) | collector | collector |
+| `sightings` | integer | yes | How many raw rows were merged into this record | count | count of daily lists |
+| `raw_refs` | list | yes | First and latest raw reference (both the same item if seen once) | from merge | from merge |
+| `source_ids` | list of string | yes | Every ThreatFox IOC ID merged into this record | `threatfox:<ioc_id>` values | empty list |
+| `ports` | list of integer | yes | Every port seen for an IP; empty list if none | from `ioc_value` | empty list |
+ 
 **IPsum count to confidence (initial mapping, to be justified):** 1 list = 20, 2 = 40, 3 = 60, 4 = 75, 5 or more = 90.
-
+ 
+**Merging rules (FR-6):**
+ 
+- Records merge on (`source`, `indicator_type`, `indicator`). Evidence from different sources is never merged; combining sources is the engine's job (M4).
+- `first_seen` is the earliest sighting and `last_seen` the latest; `observed_at` is `last_seen` when known, else `first_seen`.
+- `confidence`, `threat_type`, `malware`, `port` and `raw_ref` come from the most recent sighting, because that is what the source says now.
+- ThreatFox `ip:port` IOCs for the same IP become one `ip` record, with all ports in `ports`.
+- IPsum gives no dates of its own, so each daily list counts as a sighting on that date. An IP that leaves the list stops getting newer sightings and becomes stale.
+- Rows of an unsupported type (for example ThreatFox `sha3_384_hash`) are skipped and counted in `report.json`, never dropped silently.
+**Collection gaps (FR-3):** a gap is a day, between a source's first daily snapshot and the newest snapshot, with no readable daily file. Missing files, failed fetches (`query_status` not `ok`) and empty or corrupt files are all gaps, and no rows from such files are used. Gaps are written to `data/processed/gaps.json` as `{source, date, reason}`, and the share of good days per source goes in `report.json` (NFR-6). The ThreatFox full export is a one-off baseline and is not counted for gaps.
+ 
 ## 2. Decision record
-
+ 
 One per indicator per evaluation.
-
+ 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `decision_id` | string (UUID) | yes | Unique ID |
@@ -53,18 +66,18 @@ One per indicator per evaluation.
 | `engine_version` | string | yes | Git commit or package version of the engine |
 | `prev_hash` | string (64 hex) | yes | `hash` of the previous decision; 64 zeros for the first |
 | `hash` | string (64 hex) | yes | SHA-256 of this record (see section 4) |
-
+ 
 ### Explanation object
-
+ 
 | Field | Type | Description |
 | --- | --- | --- |
 | `summary` | string | One or two plain-language sentences, e.g. "Monitor: reported by ThreatFox (confidence 100) but not seen on IPsum; single source." |
 | `rules_applied` | list of string | Safety rule IDs that affected the outcome, e.g. `["SR-1", "SR-3"]` |
 | `threshold` | object | `{monitor: n, block: n}` used for this decision |
 | `newest_evidence_age_days` | number | Age of the newest evidence used (SR-9) |
-
+ 
 ## 3. Example
-
+ 
 ```json
 {
   "decision_id": "5b0c8a2e-3f1d-4c9a-9a51-0c6f2d7e8b14",
@@ -100,19 +113,18 @@ One per indicator per evaluation.
   "hash": "<sha256 of this record>"
 }
 ```
-
+ 
 The values above are illustrative. Weights and thresholds come from the policy file.
-
+ 
 ## 4. Hash chain
-
+ 
 - `hash` = SHA-256 of the record serialised as canonical JSON (keys sorted, no extra whitespace, UTF-8) with the `hash` field removed.
 - `prev_hash` of decision *n* equals `hash` of decision *n-1*. The first decision uses 64 zeros.
 - `verify` recomputes every hash in order and fails at the first mismatch or missing `sequence` number (SR-7, NFR-3).
-
 ## 5. Validation rules
-
+ 
 A decision is rejected (not saved) if any of these fail:
-
+ 
 | Rule | Reason |
 | --- | --- |
 | All required fields present and of the right type | FR-15 |
@@ -121,8 +133,9 @@ A decision is rejected (not saved) if any of these fail:
 | `action` is not `block` when `conflicting` is in `flags` | SR-5 |
 | `expires_at` is later than `decided_at` | SR-4 |
 | `policy.version` matches a policy that passed validation | SR-6 |
-
+ 
 ## Open questions
-
+ 
 - Should the expiry depend on the action (for example 7 days for block, 30 for ignore)?
 - Should one decision per indicator be stored for every run, or only when the action changes?
+ 
