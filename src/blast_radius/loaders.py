@@ -77,7 +77,7 @@ def load_threatfox_daily(path: Path, root: Path | None = None) -> Iterator[RawRo
     date = snapshot_date_from_name(path)
     collected = _collected_at(path, date)
     rel = _rel(path, root)
-    for index, item in enumerate(data):
+    for index, item in enumerate(data, start=1):  # 1-based, like the other sources
         yield RawRow(
             source="threatfox",
             fields=item,
