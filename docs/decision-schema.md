@@ -1,6 +1,8 @@
-# Decision schema (v0.2)
+# Decision schema (v0.3)
  
-Status: v0.2 - 17 Nov 2026. The evidence record (section 1) and the dataset outputs (section 2) now match what M3 builds (PR #35, issues 3.1 to 3.4). The decision record (sections 3 to 7) is unchanged from v0.1 and will be confirmed in M4-M5.
+Status: v0.3 - 17 Nov 2026 (v0.3: `raw_ref.row` is now 1-based for every source; decision record filled in by the M4 engine).
+ 
+Previous status: v0.2 - 17 Nov 2026. The evidence record (section 1) and the dataset outputs (section 2) now match what M3 builds (PR #35, issues 3.1 to 3.4). The decision record (sections 3 to 7) is unchanged from v0.1 and will be confirmed in M4-M5.
  
 Changes since v0.1 (21 Oct 2026):
  
@@ -37,7 +39,7 @@ One per indicator per source. Built by `blast_radius.dataset` from the raw files
 | `observed_at` | datetime | yes | Time used for staleness: `last_seen` if present, else `first_seen` | derived | derived |
 | `sightings` | integer >= 1 | yes | Number of raw rows merged into this record | count | count (one per daily list it appears on) |
 | `source_ids` | list of string | yes | Every source record ID merged in, sorted | `threatfox:<id>` values | `[]` (IPsum has no record IDs) |
-| `raw_ref` | object | yes | The most recent raw row: `{"file": "...", "row": n}`, plus `"member"` for a zip | daily JSON: `row` = index in `data` (0-based); export: line in the CSV (1-based) | line in the file (1-based) |
+| `raw_ref` | object | yes | The most recent raw row: `{"file": "...", "row": n}`, plus `"member"` for a zip | daily JSON: `row` = position in `data` (1-based); export: line in the CSV (1-based) | line in the file (1-based) |
 | `raw_refs` | list of object | yes | The first and the most recent raw row (one item if they are the same) | merged | merged |
 | `collected_at` | datetime | yes | When the newest raw file used was saved | snapshot date 00:00Z; full export uses its "Last updated" time | snapshot date 00:00Z |
  
@@ -208,7 +210,7 @@ A decision is rejected (not saved) if any of these fail:
  
 - Should the expiry depend on the action (for example 7 days for block, 30 for ignore)?
 - Should one decision per indicator be stored for every run, or only when the action changes?
-- `raw_ref.row` is 0-based for ThreatFox daily JSON (index in `data`) but 1-based line numbers for the CSV export and IPsum. Make them consistent before M4 links decisions back to raw rows?
+- ~~`raw_ref.row` 0-based for ThreatFox daily JSON~~ Resolved in v0.3: `row` is 1-based for every source (for daily JSON, item n of `data`).
 - Should the engine join a `url` or `domain` to the IP or host it contains (e.g. a ThreatFox URL on an IP that IPsum also lists), or only match identical indicators?
 - Antivirus can quarantine raw threat-intel files. Windows Defender removed `threatfox-daily-2026-11-03.json` because it contains Linux malware download URLs. That day is now recorded as a gap. Should raw files be stored compressed, or the `data/raw/` folder excluded from scanning?
  
