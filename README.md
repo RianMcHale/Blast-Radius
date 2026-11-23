@@ -16,6 +16,10 @@ Planned for semester two: four feeds, formal policy verification with Z3, runtim
 
 ![Blast Radius Architecture Diagram](docs/architecture-diagram.png)
 
+## Gantt Chart - 23rd November
+
+![Blast Radius Gantt Chart](docs/blast-radius-gantt.png)
+
 ## Status
 
 | Milestone | Due | Status |
