@@ -5,8 +5,12 @@ One indicator:
   python -m blast_radius.decide bad.example --type domain --at 2026-11-17T00:00:00Z
 
 Every indicator in the dataset (writes data/processed/decisions-preview.jsonl
-and prints how many of each action; the hash-chained log comes in M5):
+and prints how many of each action):
   python -m blast_radius.decide --all --at 2026-11-17T00:00:00Z
+
+Add --save to also append the decision(s) to the decision log
+(data/log/decisions.jsonl, see audit.py). With --all that is one line per
+indicator, about 1 KB each, so the full dataset adds roughly 600 MB per run.
 
 Use --at for reproducible results (NFR-4). Without it the current time is used.
 Use --policy to choose a policy file (default policies/default.yaml). The
@@ -25,6 +29,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .audit import DEFAULT_LOG, LogError, append_decisions, last_record
 from .checks import DecisionError, require_valid
 from .engine import decide, parse_time
 from .normalise import normalise_domain, normalise_ip, normalise_url, split_ip_port
@@ -98,6 +103,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="policy YAML file (default: policies/default.yaml)")
     parser.add_argument("--evidence", type=Path, default=DEFAULT_EVIDENCE)
     parser.add_argument("--out", type=Path, default=REPO_ROOT / "data" / "processed" / "decisions-preview.jsonl")
+    parser.add_argument("--save", action="store_true", help="append the decision(s) to the decision log")
+    parser.add_argument("--log", type=Path, default=DEFAULT_LOG, help="decision log file")
     args = parser.parse_args(argv)
 
     if not args.evidence.is_file():
@@ -116,14 +123,22 @@ def main(argv: list[str] | None = None) -> int:
         groups = group_all(args.evidence)
         actions, flags = Counter(), Counter()
         args.out.parent.mkdir(parents=True, exist_ok=True)
+        saved = 0
         try:
             with args.out.open("w", encoding="utf-8", newline="\n") as fh:
-                for (itype, value) in sorted(groups):
-                    d = require_valid(decide(itype, value, groups[(itype, value)], at, policy), policy)
-                    actions[d["action"]] += 1
-                    flags.update(d["flags"])
-                    fh.write(json.dumps(d, sort_keys=True, separators=(",", ":")) + "\n")
-        except DecisionError as exc:
+                def run():
+                    for (itype, value) in sorted(groups):
+                        d = require_valid(decide(itype, value, groups[(itype, value)], at, policy), policy)
+                        actions[d["action"]] += 1
+                        flags.update(d["flags"])
+                        fh.write(json.dumps(d, sort_keys=True, separators=(",", ":")) + "\n")
+                        yield d
+                if args.save:
+                    saved = append_decisions(run(), policy, args.log)
+                else:
+                    for _ in run():
+                        pass
+        except (DecisionError, LogError) as exc:
             print(exc, file=sys.stderr)
             return 1
         print(f"Decisions: {sum(actions.values())} in {time.perf_counter() - start:.0f} s  ->  {args.out}")
@@ -131,6 +146,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {action}: {actions[action]}")
         for flag, n in sorted(flags.items()):
             print(f"  flag {flag}: {n}")
+        if args.save:
+            print(f"Saved {saved} decision(s) to {args.log}")
         return 0
 
     if not args.indicator:
@@ -144,10 +161,14 @@ def main(argv: list[str] | None = None) -> int:
     decision = decide(itype, value, find_evidence(args.evidence, itype, value), at, policy)
     try:
         require_valid(decision, policy)
-    except DecisionError as exc:
+        if args.save:
+            append_decisions([decision], policy, args.log)
+    except (DecisionError, LogError) as exc:
         print(exc, file=sys.stderr)
         return 1
     print(json.dumps(decision, indent=2))
+    if args.save:
+        print(f"Saved as decision {last_record(args.log)['sequence']} in {args.log}", file=sys.stderr)
     return 0
 
 
