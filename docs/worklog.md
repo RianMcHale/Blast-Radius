@@ -96,4 +96,8 @@ One entry per week: what was done, evidence, problems, and the next three tasks.
 **Next 3 tasks:** 2.5 architecture and decision format, 2.2 literature summary, 2.6 ethics check. Then send the design pack (M2) on Mon 26 Oct.
  
 **Supervisor meeting:** Fri 23 Oct (scope, deadlines, ethics, AI declaration).
- 
+ - research ai model integration
+ - start off with the data set
+    - expand the data sets (other types)
+    - works with analyst cli -> explore ai based moddel + shuffle
+- comparison of the performance of each of them 

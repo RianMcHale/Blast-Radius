@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blast Radius · Semester 1 Gantt chart</title>
+<style>
+  :root{
+    --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --bg:#f8fafc; --card:#fff;
+    --done:#16a34a; --done-soft:#bbf7d0;
+    --todo:#2563eb; --todo-soft:#bfdbfe;
+    --ms:#d97706; --ms-soft:#fde68a;
+    --sup:#7c3aed; --sup-soft:#ddd6fe;
+    --late:#94a3b8; --ongo:#0d9488; --ongo-soft:#ccfbf1;
+    --phase:#334155;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  .wrap{max-width:1500px;margin:0 auto;padding:28px 28px 40px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:18px}
+  .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  h1{margin:4px 0 4px;font-size:28px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:14px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:120px}
+  .stat b{display:block;font-size:20px}
+  .stat span{font-size:12px;color:var(--muted)}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 12px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#334155}
+  .legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px}
+  .seg button{border:0;background:none;padding:6px 12px;border-radius:7px;font:inherit;font-size:13px;color:#334155;cursor:pointer}
+  .seg button.on{background:var(--ink);color:#fff}
+  .ctrls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  label.chk{font-size:13px;color:#334155;display:flex;gap:6px;align-items:center;cursor:pointer}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  #gantt{min-height:200px}
+  .note{font-size:12px;color:var(--muted);margin-top:8px}
+  .err{padding:24px;color:#b91c1c}
+
+  /* frappe-gantt theming */
+  .gantt-container{border-radius:10px;font-family:inherit}
+  .gantt .bar-label{font-family:inherit;font-size:12px;font-weight:500;fill:#fff}
+  .gantt .bar-label.big{fill:var(--ink)}
+  .gantt .bar-wrapper .bar{outline:none}
+  .gantt .bar-wrapper.done .bar{fill:var(--done-soft)} .gantt .bar-wrapper.done .bar-progress{fill:var(--done)}
+  .gantt .bar-wrapper.todo .bar{fill:var(--todo-soft);stroke:#60a5fa;stroke-width:1} .gantt .bar-wrapper.todo .bar-progress{fill:var(--todo)}
+  .gantt .bar-wrapper.todo .bar-label:not(.big){fill:#1e3a8a}
+  .gantt .bar-wrapper.supervisor .bar{fill:var(--sup-soft);stroke:#a78bfa;stroke-width:1} .gantt .bar-wrapper.supervisor .bar-progress{fill:var(--sup)}
+  .gantt .bar-wrapper.supervisor .bar-label:not(.big){fill:#4c1d95}
+  .gantt .bar-wrapper.milestone .bar{fill:var(--ms)} .gantt .bar-wrapper.milestone .bar-progress{fill:var(--ms)}
+  .gantt .bar-wrapper.milestone-done .bar,.gantt .bar-wrapper.milestone-done .bar-progress{fill:#15803d}
+  .gantt .bar-wrapper.milestone .bar-label,.gantt .bar-wrapper.milestone-done .bar-label{font-weight:700}
+  .gantt .bar-wrapper.goal .bar,.gantt .bar-wrapper.goal .bar-progress{fill:#dc2626} .gantt .bar-wrapper.goal .bar-label{font-weight:700}
+  .gantt .bar-wrapper.late .bar{fill:url(#hatch);stroke:var(--late);stroke-width:1}
+  .gantt .bar-wrapper.late .bar-label{fill:#475569}
+  .gantt .bar-wrapper.ongoing .bar{fill:var(--ongo-soft)} .gantt .bar-wrapper.ongoing .bar-label{fill:#115e59}
+  .gantt .bar-wrapper.phase .bar{fill:var(--phase)} .gantt .bar-wrapper.phase .bar-progress{fill:#0f172a}
+  .gantt .bar-wrapper.phase .bar-label{font-weight:700;letter-spacing:.02em}
+  .gantt .arrow{stroke:#94a3b8;stroke-width:1.4}
+  .gantt-container .popup-wrapper{border-radius:10px;padding:12px 14px;border:1px solid var(--line)}
+  .pop-t{font-weight:700;font-size:14px;margin-bottom:4px}
+  .pop-d{font-size:12px;color:var(--muted)}
+  .pop-tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin-top:6px;font-weight:600}
+
+  h2{font-size:18px;margin:28px 0 10px}
+  .s2{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+  .s2 .item{background:var(--card);border:1px dashed #a5b4fc;border-radius:12px;padding:14px}
+  .s2 .fr{font-size:11px;font-weight:700;color:#4338ca;background:#e0e7ff;border-radius:999px;padding:2px 8px}
+  .s2 h3{font-size:15px;margin:8px 0 4px}
+  .s2 p{font-size:13px;color:#475569;margin:0}
+  footer{margin-top:22px;font-size:12px;color:var(--muted)}
+
+  body.export .toolbar .ctrls, body.export .gantt-container .side-header{display:none!important}
+  body.export .wrap{max-width:none} body.export #src{display:none}
+  body.export .gantt-container{overflow:visible!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">SETU Final Year Project · Rian McHale</div>
+      <h1>Blast Radius · Semester 1 plan</h1>
+      <div class="sub">17 Nov 2026 re-plan, with 19 Nov supervisor notes · Submit Fri 4 Dec 2026 · Status as of <span id="asof"></span></div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <div class="toolbar">
+    <div class="legend">
+      <span><i style="background:var(--done)"></i>Done</span>
+      <span><i style="background:var(--todo)"></i>Planned</span>
+      <span><i style="background:var(--ms)"></i>Milestone</span>
+      <span><i style="background:#15803d"></i>Milestone met</span>
+      <span><i style="background:#dc2626"></i>Submission</span>
+      <span><i style="background:var(--sup)"></i>Supervisor notes (19 Nov)</span>
+      <span><i style="background:var(--ongo-soft);border:1px solid var(--ongo)"></i>Ongoing</span>
+      <span><i style="background:repeating-linear-gradient(45deg,#cbd5e1 0 2px,#f1f5f9 2px 5px)"></i>Late start</span>
+    </div>
+    <div class="ctrls">
+      <label class="chk"><input type="checkbox" id="hideDone"> Hide finished tasks</label>
+      <div class="seg" id="modes">
+        <button data-m="Day" class="on">Day</button><button data-m="Week">Week</button><button data-m="Month">Month</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card"><div id="gantt"></div></div>
+  <div class="note" id="src"></div>
+
+  <h2>Semester 2 · from the 19 Nov supervisor meeting</h2>
+  <div class="s2" id="s2"></div>
+
+  <footer>Dates follow the 17 Nov re-plan (M3 17–19 Nov, M4 done 19 Nov, M5 24–26 Nov, M6 27–28 Nov, freeze 29 Nov). Edit the task list inside this file to update the chart.</footer>
+</div>
+
+<script>
+/* ===== DATA ===== */
+// Blast Radius · Semester 1 schedule (17 Nov 2026 re-plan, incl. 19 Nov supervisor notes)
+// Edit this file to change the chart. progress = 0-100.
+// cls: phase | done | todo | milestone | milestone-done | supervisor | late | ongoing
+window.BR_TASKS = [
+  { id:'p0', name:'Late start and groundwork', start:'2026-09-21', end:'2026-10-15', progress:100, cls:'phase' },
+  { id:'late', name:'Late start: weeks 2–4, no project work', start:'2026-09-21', end:'2026-10-11', progress:0, cls:'late' },
+  { id:'scope', name:'Research and project scope', start:'2026-10-12', end:'2026-10-14', progress:100, cls:'done' },
+  { id:'plan', name:'Project plan and deadlines set', start:'2026-10-15', end:'2026-10-15', progress:100, cls:'done' },
+
+  { id:'p1', name:'Setup and design · weeks 5–7', start:'2026-10-16', end:'2026-10-26', progress:85, cls:'phase' },
+  { id:'repo', name:'Repository, task list and work log', start:'2026-10-16', end:'2026-10-17', progress:100, cls:'done' },
+  { id:'snap', name:'First feed check and dated snapshot', start:'2026-10-17', end:'2026-10-21', progress:100, cls:'done' },
+  { id:'m1', name:'M1 · Setup and first snapshot', start:'2026-10-21', end:'2026-10-21', progress:100, cls:'milestone-done', dependencies:'snap' },
+  { id:'auto', name:'Automate daily snapshots (GitHub Actions)', start:'2026-10-21', end:'2026-10-21', progress:100, cls:'done' },
+  { id:'lit', name:'Summarise key papers (6 papers)', start:'2026-10-19', end:'2026-10-23', progress:50, cls:'todo' },
+  { id:'req', name:'Requirements, hazards and safety rules', start:'2026-10-20', end:'2026-10-21', progress:100, cls:'done' },
+  { id:'arch', name:'Architecture and decision format', start:'2026-10-21', end:'2026-10-23', progress:100, cls:'done' },
+  { id:'eth', name:'Check ethics requirements', start:'2026-10-20', end:'2026-10-23', progress:100, cls:'done' },
+  { id:'m2', name:'M2 · Design pack to supervisor', start:'2026-10-26', end:'2026-10-26', progress:100, cls:'milestone-done', dependencies:'arch' },
+
+  { id:'p2', name:'Build the prototype · weeks 10–11', start:'2026-11-17', end:'2026-11-28', progress:45, cls:'phase' },
+  { id:'feeds', name:'Connect ThreatFox + IPsum loaders', start:'2026-11-17', end:'2026-11-17', progress:100, cls:'done' },
+  { id:'norm', name:'Preserve raw data, normalise records', start:'2026-11-17', end:'2026-11-18', progress:100, cls:'done' },
+  { id:'dup', name:'Duplicates and fetch failures', start:'2026-11-18', end:'2026-11-19', progress:100, cls:'done' },
+  { id:'m3', name:'M3 · Two-source traceable dataset', start:'2026-11-19', end:'2026-11-19', progress:100, cls:'milestone-done', dependencies:'dup' },
+  { id:'score', name:'Weighted scoring and thresholds', start:'2026-11-20', end:'2026-11-21', progress:100, cls:'done' },
+  { id:'stale', name:'Stale or conflicting evidence', start:'2026-11-21', end:'2026-11-22', progress:100, cls:'done' },
+  { id:'expl', name:'Recommendation with explanation', start:'2026-11-22', end:'2026-11-23', progress:100, cls:'done' },
+  { id:'m4', name:'M4 · First end-to-end decision (done early, 19 Nov)', start:'2026-11-23', end:'2026-11-23', progress:100, cls:'milestone-done', dependencies:'m3' },
+  { id:'yaml', name:'Policies in YAML with validation', start:'2026-11-24', end:'2026-11-24', progress:0, cls:'todo' },
+  { id:'ver', name:'Policy version, evidence refs, expiry', start:'2026-11-25', end:'2026-11-25', progress:0, cls:'todo' },
+  { id:'hash', name:'Hash-chained decision log + verify', start:'2026-11-25', end:'2026-11-26', progress:0, cls:'todo' },
+  { id:'m5', name:'M5 · Recorded decisions, configurable policy', start:'2026-11-26', end:'2026-11-26', progress:0, cls:'milestone', dependencies:'m4' },
+  { id:'l1', name:'L1 checks: missing, stale, conflicting', start:'2026-11-27', end:'2026-11-27', progress:0, cls:'todo' },
+  { id:'ci', name:'Run L1 checks in CI', start:'2026-11-28', end:'2026-11-28', progress:0, cls:'todo' },
+  { id:'m6', name:'M6 · L1 safety checks in CI', start:'2026-11-28', end:'2026-11-28', progress:0, cls:'milestone', dependencies:'m5' },
+
+  { id:'p3', name:'Integrate and submit · wk 12', start:'2026-11-29', end:'2026-12-04', progress:0, cls:'phase' },
+  { id:'freeze', name:'Feature freeze; join components, fix issues', start:'2026-11-29', end:'2026-11-29', progress:0, cls:'todo', dependencies:'m6' },
+  { id:'base', name:'Rule-engine baseline: run time, decision counts', start:'2026-11-29', end:'2026-11-29', progress:0, cls:'supervisor' },
+  { id:'ai', name:'Research note: where an AI model could fit', start:'2026-11-30', end:'2026-12-01', progress:0, cls:'supervisor' },
+  { id:'fut', name:'Future-work section (report + README)', start:'2026-12-01', end:'2026-12-01', progress:0, cls:'supervisor' },
+  { id:'draft', name:'Write report draft', start:'2026-11-29', end:'2026-12-01', progress:0, cls:'todo' },
+  { id:'reh', name:'Rehearse the demo', start:'2026-11-30', end:'2026-11-30', progress:0, cls:'todo' },
+  { id:'m7', name:'M7 · Report draft + demo to supervisor', start:'2026-12-01', end:'2026-12-01', progress:0, cls:'milestone', dependencies:'draft' },
+  { id:'fb', name:'Apply supervisor feedback', start:'2026-12-02', end:'2026-12-02', progress:0, cls:'todo' },
+  { id:'docs', name:'Finalise documentation and slides', start:'2026-12-02', end:'2026-12-03', progress:0, cls:'todo' },
+  { id:'sub', name:'Back up work and submit', start:'2026-12-04', end:'2026-12-04', progress:0, cls:'todo' },
+  { id:'m8', name:'M8 · Submitted', start:'2026-12-04', end:'2026-12-04', progress:0, cls:'goal', dependencies:'m7' },
+
+  { id:'p4', name:'Ongoing', start:'2026-10-16', end:'2026-12-04', progress:0, cls:'phase' },
+  { id:'mon', name:'Monitor daily collection', start:'2026-10-21', end:'2026-12-04', progress:0, cls:'ongoing' },
+  { id:'log', name:'Research notes and weekly work log', start:'2026-10-16', end:'2026-12-04', progress:0, cls:'ongoing' },
+];
+
+// Semester 2 (no dates yet) — from the 19 Nov supervisor meeting
+window.BR_S2 = [
+  { fr:'FR-22', name:'More datasets', detail:'Add other indicator types (domains, URLs, hashes) with a loader, mapping and tests for each feed.' },
+  { fr:'FR-23', name:'AI model on the M3 dataset', detail:'Explore where a model could score or rank evidence, using the S1 research note as the starting point.' },
+  { fr:'FR-24', name:'Analyst CLI + AI + Shuffle (SOAR)', detail:'Join the engine, an analyst CLI and the model into a Shuffle workflow.' },
+  { fr:'FR-25', name:'Performance comparison', detail:'Compare rule engine vs AI vs combined, against the S1 rule-engine baseline.' },
+  { fr:'L2', name:'Replay one dataset against two policies', detail:'Moved out of M6 in the 17 Nov re-plan.' },
+];
+
+/* ===== END DATA ===== */
+
+const LIB = [
+  // 1) your own npm install, if this file sits next to (or one level inside) the folder you ran npm in
+  'node_modules/frappe-gantt/dist/',
+  '../node_modules/frappe-gantt/dist/',
+  // 2) fallback: CDN (needs internet)
+  'https://cdn.jsdelivr.net/npm/frappe-gantt@1/dist/',
+  'https://unpkg.com/frappe-gantt@1/dist/',
+];
+
+function loadFrom(i){
+  if (window.Gantt) return Promise.resolve('inline');
+  if (i >= LIB.length) return Promise.reject();
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = LIB[i] + 'frappe-gantt.umd.js';
+    s.onload = () => {
+      const l = document.createElement('link'); l.rel='stylesheet'; l.href = LIB[i] + 'frappe-gantt.css';
+      l.onload = () => res(LIB[i]); l.onerror = () => res(LIB[i]);
+      document.head.prepend(l);   // prepend so the theme below wins
+    };
+    s.onerror = () => { s.remove(); rej(); };
+    document.head.appendChild(s);
+  }).catch(() => loadFrom(i + 1));
+}
+
+const fmt = d => d.toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'});
+const days = (a,b) => Math.round((b-a)/864e5)+1;
+const TAG = {done:['Done','#dcfce7','#166534'],todo:['Planned','#dbeafe','#1e40af'],milestone:['Milestone','#fef3c7','#92400e'],
+  goal:['Final goal','#fee2e2','#991b1b'],'milestone-done':['Milestone met','#dcfce7','#166534'],supervisor:['Supervisor note','#ede9fe','#5b21b6'],
+  late:['Late start','#f1f5f9','#475569'],ongoing:['Ongoing','#ccfbf1','#115e59'],phase:['Phase','#e2e8f0','#0f172a']};
+
+function stats(){
+  const work = BR_TASKS.filter(t => !['phase','late','ongoing'].includes(t.cls.split(' ')[0]));
+  const done = work.filter(t => t.progress >= 100).length;
+  const ms = BR_TASKS.filter(t => t.cls.startsWith('milestone') || t.cls === 'goal');
+  const msDone = ms.filter(t => t.progress >= 100).length;
+  const left = Math.max(0, Math.ceil((new Date('2026-12-04') - new Date().setHours(0,0,0,0)) / 864e5));
+  document.getElementById('stats').innerHTML =
+    `<div class="stat"><b>${done}/${work.length}</b><span>tasks done</span></div>
+     <div class="stat"><b>${msDone}/${ms.length}</b><span>milestones met</span></div>
+     <div class="stat"><b>${left}</b><span>days to submission</span></div>`;
+}
+
+function s2(){
+  document.getElementById('s2').innerHTML = BR_S2.map(x =>
+    `<div class="item"><span class="fr">${x.fr}</span><h3>${x.name}</h3><p>${x.detail}</p></div>`).join('');
+}
+
+let gantt, mode = 'Day';
+const params = new URLSearchParams(location.search);
+const EXPORT = params.has('export');
+const COLS = {Day: EXPORT ? 24 : 38, Week: 140, Month: 220};
+const ML = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const VIEW_MODES = [
+  { name:'Day', padding:['3d','14d'], step:'1d', date_format:'YYYY-MM-DD',
+    lower_text:(d,p)=> String(d.getDate()).padStart(2,'0'),
+    upper_text:(d,p)=> !p || d.getMonth()!==p.getMonth() ? ML[d.getMonth()] : '',
+    thick_line:d=> d.getDay()===1 },
+  { name:'Week', padding:['7d','1m'], step:'7d', date_format:'YYYY-MM-DD',
+    lower_text:(d,p)=> d.getDate()+' '+ML[d.getMonth()].slice(0,3),
+    upper_text:(d,p)=> !p || d.getMonth()!==p.getMonth() ? ML[d.getMonth()] : '',
+    thick_line:d=> d.getDate()>=1 && d.getDate()<=7, upper_text_frequency:4 },
+  { name:'Month', padding:['1m','2m'], step:'1m', date_format:'YYYY-MM',
+    lower_text:d=> ML[d.getMonth()], upper_text:(d,p)=> !p || d.getFullYear()!==p.getFullYear() ? String(d.getFullYear()) : '',
+    thick_line:d=> d.getMonth()%3===0, snap_at:'7d' },
+];
+
+function tasks(){
+  const hide = document.getElementById('hideDone').checked;
+  return BR_TASKS.filter(t => !hide || t.progress < 100 || t.cls === 'phase')
+                 .map(t => ({...t, custom_class: t.cls, dependencies: t.dependencies || ''}));
+}
+
+function draw(){
+  const el = document.getElementById('gantt'); el.innerHTML = '';
+  gantt = new Gantt(el, tasks(), {
+    view_modes: VIEW_MODES, view_mode: mode, column_width: COLS[mode], bar_height: 24, padding: 14, bar_corner_radius: 5,
+    readonly: true, today_button: !EXPORT, view_mode_select: false, popup_on: 'click',
+    infinite_padding: false, lines: 'both', auto_move_label: false,
+    scroll_to: EXPORT ? 'start' : '2026-11-10',
+    holidays: {'#f1f5f9': 'weekend'},
+    popup: ({task}) => {
+      const c = task.cls.split(' ')[0], [lab,bg,fg] = TAG[c] || TAG.todo;
+      const s = task._start, e = new Date(task._end - 1);
+      const when = days(s,e) === 1 ? fmt(s) : `${fmt(s)} – ${fmt(e)} · ${days(s,e)} days`;
+      return `<div class="pop-t">${task.name}</div><div class="pop-d">${when}</div>
+              <div class="pop-d">Progress: ${task.progress}%</div>
+              <span class="pop-tag" style="background:${bg};color:${fg}">${lab}</span>`;
+    },
+  });
+  // hatch pattern for the late-start bar
+  const svg = el.querySelector('svg.gantt');
+  if (svg && !svg.querySelector('#hatch')) {
+    svg.insertAdjacentHTML('afterbegin',
+      '<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#f1f5f9"/><line x1="0" y1="0" x2="0" y2="6" stroke="#cbd5e1" stroke-width="3"/></pattern></defs>');
+  }
+  if (EXPORT) {   // let the card grow to the full chart height for static export
+    const c = el.querySelector('.gantt-container'), h = el.querySelector('.grid-header');
+    c.style.height = (svg.getBoundingClientRect().height + 4) + 'px';
+  }
+  document.body.dataset.ready = '1';
+}
+
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#modes button').forEach(x => x.classList.toggle('on', x === b));
+  mode = b.dataset.m; draw();
+});
+document.getElementById('hideDone').onchange = draw;
+if (EXPORT) document.body.classList.add('export');
+
+document.getElementById('asof').textContent = new Date().toLocaleDateString('en-IE',{day:'numeric',month:'short',year:'numeric'});
+stats(); s2();
+loadFrom(0).then(src => {
+  document.getElementById('src').textContent = src.startsWith('http')
+    ? 'frappe-gantt loaded from the CDN. Put this file in your npm project folder to use your local install offline.'
+    : 'frappe-gantt loaded from ' + (src === 'inline' ? 'this page' : src) + '.';
+  draw();
+}).catch((e) => { if (e) console.error(e);
+  document.getElementById('gantt').innerHTML = '<div class="err">Could not load frappe-gantt. Put this file in the folder where you ran <code>npm install frappe-gantt</code>, or connect to the internet.</div>';
+});
+</script>
+</body>
+</html>
