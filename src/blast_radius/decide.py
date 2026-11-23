@@ -9,6 +9,8 @@ and prints how many of each action; the hash-chained log comes in M5):
   python -m blast_radius.decide --all --at 2026-11-17T00:00:00Z
 
 Use --at for reproducible results (NFR-4). Without it the current time is used.
+Use --policy to choose a policy file (default policies/default.yaml). The
+command stops with the list of bad fields if the policy is invalid (SR-6).
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ from pathlib import Path
 
 from .engine import decide, parse_time
 from .normalise import normalise_domain, normalise_ip, normalise_url, split_ip_port
-from .policy import load_policy
+from .policy import PolicyError, load_policy
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_EVIDENCE = REPO_ROOT / "data" / "processed" / "evidence.jsonl"
@@ -91,6 +93,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--all", action="store_true", help="decide every indicator in the dataset")
     parser.add_argument("--at", type=parse_time, default=None,
                         help="decision time, e.g. 2026-11-17T00:00:00Z (default: now)")
+    parser.add_argument("--policy", type=Path, default=None,
+                        help="policy YAML file (default: policies/default.yaml)")
     parser.add_argument("--evidence", type=Path, default=DEFAULT_EVIDENCE)
     parser.add_argument("--out", type=Path, default=REPO_ROOT / "data" / "processed" / "decisions-preview.jsonl")
     args = parser.parse_args(argv)
@@ -99,7 +103,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"evidence file not found: {args.evidence} (run python -m blast_radius.dataset first)",
               file=sys.stderr)
         return 1
-    policy = load_policy()
+    try:
+        policy = load_policy(path=args.policy)
+    except PolicyError as exc:
+        print(exc, file=sys.stderr)
+        return 1
     at = args.at or datetime.now(timezone.utc).replace(microsecond=0)
 
     if args.all:

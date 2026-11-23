@@ -1,0 +1,46 @@
+# Blast Radius scoring policy (FR-13).
+#
+# Every value here is a STARTING VALUE that must be justified in the report
+# and is tuned with the replay later. Change the version whenever a value
+# changes: each decision records the id, version and SHA-256 of this file
+# (FR-15), so an old decision can always be traced to the policy it used.
+#
+# Check this file without running the engine:
+#   python -m blast_radius.policy policies/default.yaml
+
+id: default
+version: 0.1.0
+
+sources:
+  # weight: how much we trust the source overall (0 to 1).
+  # max_age_days: evidence older than this loses weight; older than twice
+  # this is ignored (SR-3).
+  threatfox:
+    # Analyst-submitted entries with a per-entry confidence, so full weight.
+    # ThreatFox rarely updates last_seen, so first_seen is given longer.
+    weight: 1.0
+    max_age_days: 30
+  ipsum:
+    # Aggregate of other blocklists with no per-entry confidence, so less.
+    # Republished daily: an IP missing for a week is likely no longer listed.
+    weight: 0.8
+    max_age_days: 7
+
+# FR-8: score >= block is block, score >= monitor is monitor, else ignore.
+thresholds:
+  monitor: 40
+  block: 70
+
+# SR-1: block needs two or more sources, or one source with at least this confidence.
+single_source_block_confidence: 90
+
+# SR-5: two sources whose current confidences differ by more than this are
+# flagged "conflicting" and capped at monitor.
+conflict_margin: 50
+
+# SR-4: every decision must be re-evaluated after this many days.
+expiry_days: 7
+
+# SR-2: indicators that are never blocked, written as "type:indicator",
+# for example "ip:8.8.8.8" or "domain:example.com". Use normalised values.
+allowlist: []
