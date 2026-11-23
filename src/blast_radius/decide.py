@@ -25,6 +25,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .checks import DecisionError, require_valid
 from .engine import decide, parse_time
 from .normalise import normalise_domain, normalise_ip, normalise_url, split_ip_port
 from .policy import PolicyError, load_policy
@@ -32,7 +33,7 @@ from .policy import PolicyError, load_policy
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_EVIDENCE = REPO_ROOT / "data" / "processed" / "evidence.jsonl"
 KEEP = ("evidence_id", "source", "indicator", "indicator_type", "verdict", "confidence",
-        "observed_at", "threat_type", "malware")
+        "observed_at", "threat_type", "malware", "raw_ref")
 HASH_TYPES = {32: "md5", 40: "sha1", 64: "sha256"}
 
 
@@ -115,12 +116,16 @@ def main(argv: list[str] | None = None) -> int:
         groups = group_all(args.evidence)
         actions, flags = Counter(), Counter()
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        with args.out.open("w", encoding="utf-8", newline="\n") as fh:
-            for (itype, value) in sorted(groups):
-                d = decide(itype, value, groups[(itype, value)], at, policy)
-                actions[d["action"]] += 1
-                flags.update(d["flags"])
-                fh.write(json.dumps(d, sort_keys=True, separators=(",", ":")) + "\n")
+        try:
+            with args.out.open("w", encoding="utf-8", newline="\n") as fh:
+                for (itype, value) in sorted(groups):
+                    d = require_valid(decide(itype, value, groups[(itype, value)], at, policy), policy)
+                    actions[d["action"]] += 1
+                    flags.update(d["flags"])
+                    fh.write(json.dumps(d, sort_keys=True, separators=(",", ":")) + "\n")
+        except DecisionError as exc:
+            print(exc, file=sys.stderr)
+            return 1
         print(f"Decisions: {sum(actions.values())} in {time.perf_counter() - start:.0f} s  ->  {args.out}")
         for action in ("block", "monitor", "ignore"):
             print(f"  {action}: {actions[action]}")
@@ -137,6 +142,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"not a valid {itype}: {args.indicator} ({exc})", file=sys.stderr)
         return 1
     decision = decide(itype, value, find_evidence(args.evidence, itype, value), at, policy)
+    try:
+        require_valid(decision, policy)
+    except DecisionError as exc:
+        print(exc, file=sys.stderr)
+        return 1
     print(json.dumps(decision, indent=2))
     return 0
 

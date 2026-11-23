@@ -25,6 +25,7 @@ The same input, time and policy always give the same decision (NFR-4).
 
 from __future__ import annotations
 
+import copy
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -72,6 +73,10 @@ def _get(ev, name):
     return ev[name] if isinstance(ev, dict) else getattr(ev, name)
 
 
+def _get_optional(ev, name):
+    return ev.get(name) if isinstance(ev, dict) else getattr(ev, name, None)
+
+
 def score_evidence(evidence: list, at: datetime, policy: dict) -> list[dict]:
     """One scored item per evidence record, in the decision's evidence format."""
     items = []
@@ -93,6 +98,8 @@ def score_evidence(evidence: list, at: datetime, policy: dict) -> list[dict]:
             "age_days": round(age, 1),
             "weight": weight,
             "contribution": round(weight * confidence, 1),
+            # SR-10: the raw file and row this evidence came from.
+            "raw_ref": copy.deepcopy(_get_optional(ev, "raw_ref")),
             # Used for the explanation only; dropped from the saved record.
             "_freshness": fresh,
             "_max_age": src["max_age_days"],

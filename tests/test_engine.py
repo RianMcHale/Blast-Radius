@@ -29,6 +29,7 @@ def ev(source="threatfox", confidence=75, observed="2026-11-16T00:00:00Z", indic
         "observed_at": observed,
         "threat_type": "botnet_cc" if source == "threatfox" else None,
         "malware": "Vidar" if source == "threatfox" else None,
+        "raw_ref": {"file": f"data/raw/{source}/{source}-{observed[:10]}.txt", "row": 1},
     }
 
 
@@ -202,7 +203,7 @@ def test_decision_has_schema_fields():
                 "evidence", "policy", "decided_at", "expires_at", "engine_version"):
         assert key in d
     assert set(d["evidence"][0]) == {"evidence_id", "source", "verdict", "confidence", "observed_at",
-                                     "age_days", "weight", "contribution"}
+                                     "age_days", "weight", "contribution", "raw_ref"}
     assert len(d["policy"]["sha256"]) == 64
     json.dumps(d)  # serialisable
 
